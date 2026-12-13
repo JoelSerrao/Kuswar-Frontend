@@ -516,7 +516,6 @@
                 if (!dateInput.value) dateInput.value = todayISO();
                 inventoryData = data;
                 renderInventory(data);
-                showNotification(`Inventory loaded for ${formatDateLabel(data.date || requestedDate)}`, 'success');
             } catch (error) {
                 console.error('Error loading inventory:', error);
                 renderError(error.message || 'Failed to load inventory');
@@ -842,8 +841,6 @@
             link.click();
             document.body.removeChild(link);
             window.URL.revokeObjectURL(url);
-
-            showNotification('Inventory list exported', 'success');
         }
 
         // ---------- Init ----------
