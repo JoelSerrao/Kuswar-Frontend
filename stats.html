@@ -83,7 +83,7 @@
                             <i class="fas fa-rupee-sign fa-2x"></i>
                         </div>
                         <div class="stat-value display-6 fw-bold" id="statRevenue">₹0</div>
-                        <div class="stat-label">Monthly Revenue</div>
+                        <div class="stat-label">Revenue</div>
                     </div>
                 </div>
             </div>
@@ -159,7 +159,7 @@
                 const stats = result.data;
 
                 document.getElementById('statTodayOrders').textContent = stats.today_orders || 0;
-                document.getElementById('statRevenue').textContent = `₹${(stats.monthly_revenue || 0).toLocaleString('en-IN')}`;
+                document.getElementById('statRevenue').textContent = `₹${(stats.total_revenue || 0).toLocaleString('en-IN')}`;
                 document.getElementById('statPending').textContent = stats.unpaid_orders || 0;
                 document.getElementById('statCustomers').textContent = stats.total_customers || 0;
 
