@@ -158,6 +158,53 @@
         <!-- Alerts -->
         <div id="inventoryAlerts"></div>
 
+        <!-- Stock Needed Table -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-clipboard-list text-primary"></i>
+                            Stock Needed
+                            <span class="text-muted fw-normal fs-6" id="stockNeededFor"></span>
+                        </h5>
+                        <span class="badge bg-primary" id="stockNeededCount">0 items</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="inventoryTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width:50px">#</th>
+                                        <th>Product</th>
+                                        <th>Category</th>
+                                        <th class="text-end">Needed Qty</th>
+                                        <th class="text-end">Orders</th>
+                                        <th class="text-end stock-column">Stock Left</th>
+                                        <th class="text-end stock-column">Short By</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryTableBody">
+                                    <tr>
+                                        <td colspan="7" class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status"></div>
+                                            <p class="mt-2 mb-0">Loading inventory...</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white">
+                        <small class="text-muted" id="inventoryFootnote">
+                            Quantities are the sum of every item on orders scheduled for the selected delivery date.
+                            Stock is reduced automatically as soon as an order is placed (and put back if it is cancelled).
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Summary Cards -->
         <div class="row mb-4" id="inventorySummary">
             <div class="col-md-3 mb-3">
@@ -186,52 +233,6 @@
                     <div class="text-warning mb-2"><i class="fas fa-clock fa-2x"></i></div>
                     <div class="stat-value" id="statPending">0</div>
                     <div class="stat-label">Pending Delivery</div>
-                </div>
-            </div>
-        </div>
-
-        <!-- Stock Needed Table -->
-        <div class="row mb-4">
-            <div class="col-12">
-                <div class="card shadow">
-                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                        <h5 class="mb-0">
-                            <i class="fas fa-clipboard-list text-primary"></i>
-                            Stock Needed
-                            <span class="text-muted fw-normal fs-6" id="stockNeededFor"></span>
-                        </h5>
-                        <span class="badge bg-primary" id="stockNeededCount">0 items</span>
-                    </div>
-                    <div class="card-body p-0">
-                        <div class="table-responsive">
-                            <table class="table table-hover mb-0" id="inventoryTable">
-                                <thead class="table-light">
-                                    <tr>
-                                        <th style="width:50px">#</th>
-                                        <th>Product</th>
-                                        <th>Category</th>
-                                        <th class="text-end">Needed Qty</th>
-                                        <th class="text-end">Orders</th>
-                                        <th class="text-end stock-column">In Stock</th>
-                                        <th class="text-end stock-column">Short By</th>
-                                    </tr>
-                                </thead>
-                                <tbody id="inventoryTableBody">
-                                    <tr>
-                                        <td colspan="7" class="text-center py-5">
-                                            <div class="spinner-border text-primary" role="status"></div>
-                                            <p class="mt-2 mb-0">Loading inventory...</p>
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                    <div class="card-footer bg-white">
-                        <small class="text-muted" id="inventoryFootnote">
-                            Quantities are the sum of every item on orders scheduled for the selected delivery date.
-                        </small>
-                    </div>
                 </div>
             </div>
         </div>
@@ -592,7 +593,7 @@
                 alerts.push(`
                     <div class="alert alert-danger d-flex align-items-center">
                         <i class="fas fa-triangle-exclamation me-2"></i>
-                        <div>${shortages.length} product(s) do not have enough stock for this day.</div>
+                        <div>${shortages.length} product(s) are oversold — stock has gone negative.</div>
                     </div>
                 `);
             }
@@ -683,13 +684,13 @@
                         stockCell = '<span class="text-muted">—</span>';
                         shortageCell = '<span class="text-muted">—</span>';
                     } else {
-                        const stockClass = product.Shortage > 0
-                            ? (product.Stock <= 0 ? 'stock-out' : 'stock-low')
-                            : 'stock-ok';
+                        const stockClass = product.Stock < 0
+                            ? 'stock-out'
+                            : (product.Stock === 0 ? 'stock-low' : 'stock-ok');
                         stockCell = `<span class="${stockClass}">${fmtQty(product.Stock)}</span>`;
                         shortageCell = product.Shortage > 0
                             ? `<span class="badge bg-danger">${fmtQty(product.Shortage)}</span>`
-                            : '<span class="badge bg-success">Enough</span>';
+                            : '<span class="badge bg-success">OK</span>';
                     }
                 }
 
