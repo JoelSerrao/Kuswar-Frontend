@@ -1,0 +1,874 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Kuswar - Inventory</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body { padding-top: 76px; background-color: #f5f7fb; }
+
+        .stat-card {
+            background: white;
+            border-radius: 12px;
+            padding: 20px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            border-left: 5px solid #4361ee;
+            height: 100%;
+            transition: transform 0.2s;
+        }
+        .stat-card:hover { transform: translateY(-3px); }
+        .stat-value { font-size: 2rem; font-weight: 700; color: #212529; }
+        .stat-label { font-size: 0.85rem; color: #6c757d; font-weight: 600; text-transform: uppercase; letter-spacing: 0.4px; }
+
+        .date-chip { border-radius: 20px; }
+        .date-chip.active { background-color: #4361ee; border-color: #4361ee; color: #fff; }
+
+        .table th {
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 0.8rem;
+            letter-spacing: 0.4px;
+            color: #495057;
+        }
+
+        .needed-bar { height: 6px; border-radius: 3px; background-color: #e9ecef; overflow: hidden; }
+        .needed-bar span { display: block; height: 100%; background-color: #4361ee; }
+
+        .stock-low { color: #f59e0b; font-weight: 600; }
+        .stock-out { color: #ef4444; font-weight: 600; }
+        .stock-ok { color: #10b981; font-weight: 600; }
+
+        .accordion-button { font-weight: 600; }
+        .accordion-button:not(.collapsed) { background-color: rgba(67, 97, 238, 0.08); color: #4361ee; }
+
+        @media print {
+            .navbar, .no-print, .btn { display: none !important; }
+            body { padding-top: 0; background: #fff; }
+            .card { box-shadow: none !important; border: 1px solid #dee2e6 !important; }
+        }
+    </style>
+</head>
+<body>
+    <!-- Navigation -->
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm fixed-top">
+        <div class="container">
+            <a class="navbar-brand" href="index.html">
+                <i class="fas fa-gift"></i> Traditionalzz Kuswar
+            </a>
+
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav ms-auto">
+                    <li class="nav-item">
+                        <a class="nav-link" href="index.html">
+                            <i class="fas fa-home"></i> Home
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="checkout.html">
+                            <i class="fas fa-shopping-cart"></i> Checkout
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="orders.html">
+                            <i class="fas fa-history"></i> Recent Orders
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link active" href="inventory.html">
+                            <i class="fas fa-boxes-stacked"></i> Inventory
+                        </a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="stats.html">
+                            <i class="fas fa-chart-bar"></i> Stats
+                        </a>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <!-- Main Content -->
+    <div class="container mt-5 pt-4">
+        <!-- Page Header -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <h1 class="display-5 fw-bold text-primary">
+                    <i class="fas fa-boxes-stacked"></i> Inventory Planning
+                </h1>
+                <p class="lead mb-0">Pick a delivery date to see the total stock needed to fulfil that day's orders</p>
+            </div>
+        </div>
+
+        <!-- Filters -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header bg-primary text-white py-3">
+                        <h5 class="mb-0"><i class="fas fa-filter"></i> Delivery Date Filter</h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="row g-3 align-items-end">
+                            <div class="col-md-4">
+                                <label for="inventoryDate" class="form-label fw-semibold">Delivery Date</label>
+                                <input type="date" class="form-control" id="inventoryDate">
+                                <div class="form-text">Stock needed for all orders delivered on this day.</div>
+                            </div>
+                            <div class="col-md-4">
+                                <div class="form-check form-switch mt-4">
+                                    <input class="form-check-input" type="checkbox" id="includeDelivered" checked>
+                                    <label class="form-check-label" for="includeDelivered">
+                                        Include orders already delivered
+                                    </label>
+                                </div>
+                            </div>
+                            <div class="col-md-4 text-md-end">
+                                <button class="btn btn-primary me-2" id="refreshInventory">
+                                    <i class="fas fa-sync-alt"></i> Refresh
+                                </button>
+                                <button class="btn btn-outline-success me-2" id="exportInventory">
+                                    <i class="fas fa-download"></i> Export
+                                </button>
+                                <button class="btn btn-outline-secondary" id="printInventory">
+                                    <i class="fas fa-print"></i> Print
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- Delivery dates with orders -->
+                        <div class="row mt-3">
+                            <div class="col-12">
+                                <div class="d-flex flex-wrap gap-2 align-items-center" id="dateChips">
+                                    <small class="text-muted me-1">Delivery days:</small>
+                                    <span class="text-muted small">Loading...</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Alerts -->
+        <div id="inventoryAlerts"></div>
+
+        <!-- Summary Cards -->
+        <div class="row mb-4" id="inventorySummary">
+            <div class="col-md-3 mb-3">
+                <div class="stat-card">
+                    <div class="text-primary mb-2"><i class="fas fa-shopping-cart fa-2x"></i></div>
+                    <div class="stat-value" id="statOrders">0</div>
+                    <div class="stat-label">Orders</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stat-card" style="border-left-color:#10b981">
+                    <div class="text-success mb-2"><i class="fas fa-cubes-stacked fa-2x"></i></div>
+                    <div class="stat-value" id="statItems">0</div>
+                    <div class="stat-label">Items Needed</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stat-card" style="border-left-color:#3b82f6">
+                    <div class="text-info mb-2"><i class="fas fa-box fa-2x"></i></div>
+                    <div class="stat-value" id="statProducts">0</div>
+                    <div class="stat-label">Products</div>
+                </div>
+            </div>
+            <div class="col-md-3 mb-3">
+                <div class="stat-card" style="border-left-color:#f59e0b">
+                    <div class="text-warning mb-2"><i class="fas fa-clock fa-2x"></i></div>
+                    <div class="stat-value" id="statPending">0</div>
+                    <div class="stat-label">Pending Delivery</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Stock Needed Table -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-light d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">
+                            <i class="fas fa-clipboard-list text-primary"></i>
+                            Stock Needed
+                            <span class="text-muted fw-normal fs-6" id="stockNeededFor"></span>
+                        </h5>
+                        <span class="badge bg-primary" id="stockNeededCount">0 items</span>
+                    </div>
+                    <div class="card-body p-0">
+                        <div class="table-responsive">
+                            <table class="table table-hover mb-0" id="inventoryTable">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th style="width:50px">#</th>
+                                        <th>Product</th>
+                                        <th>Category</th>
+                                        <th class="text-end">Needed Qty</th>
+                                        <th class="text-end">Orders</th>
+                                        <th class="text-end stock-column">In Stock</th>
+                                        <th class="text-end stock-column">Short By</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="inventoryTableBody">
+                                    <tr>
+                                        <td colspan="7" class="text-center py-5">
+                                            <div class="spinner-border text-primary" role="status"></div>
+                                            <p class="mt-2 mb-0">Loading inventory...</p>
+                                        </td>
+                                    </tr>
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+                    <div class="card-footer bg-white">
+                        <small class="text-muted" id="inventoryFootnote">
+                            Quantities are the sum of every item on orders scheduled for the selected delivery date.
+                        </small>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Orders For The Day -->
+        <div class="row mb-4">
+            <div class="col-12">
+                <div class="card shadow">
+                    <div class="card-header bg-light">
+                        <h5 class="mb-0">
+                            <i class="fas fa-truck text-primary"></i>
+                            Orders To Fulfil
+                            <span class="badge bg-secondary" id="ordersForDayCount">0</span>
+                        </h5>
+                    </div>
+                    <div class="card-body">
+                        <div class="accordion" id="inventoryOrdersAccordion">
+                            <p class="text-muted mb-0" id="ordersEmpty">No orders scheduled for this date.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/js/bootstrap.bundle.min.js"></script>
+    <script>
+        // Configuration
+        const CONFIG = {
+            API_BASE_URL: "https://kuswar-backend.onrender.com"
+        };
+
+        let inventoryData = null;
+        let userPickedDate = false;
+        let usingClientFallback = false;
+
+        // ---------- Small helpers ----------
+        function todayISO() {
+            const now = new Date();
+            const offset = now.getTimezoneOffset();
+            return new Date(now.getTime() - offset * 60000).toISOString().split('T')[0];
+        }
+
+        function esc(value) {
+            return String(value === null || value === undefined ? '' : value)
+                .replace(/&/g, '&amp;')
+                .replace(/</g, '&lt;')
+                .replace(/>/g, '&gt;')
+                .replace(/"/g, '&quot;')
+                .replace(/'/g, '&#39;');
+        }
+
+        function fmtQty(value) {
+            const number = Number(value) || 0;
+            return Number.isInteger(number) ? String(number) : number.toFixed(2);
+        }
+
+        function formatDateLabel(dateStr) {
+            if (!dateStr) return 'No date selected';
+            const parsed = new Date(dateStr + 'T00:00:00');
+            if (isNaN(parsed.getTime())) return dateStr;
+            return parsed.toLocaleDateString('en-IN', {
+                weekday: 'short', day: '2-digit', month: 'short', year: 'numeric'
+            });
+        }
+
+        function formatDateShort(dateStr) {
+            const parsed = new Date(dateStr + 'T00:00:00');
+            if (isNaN(parsed.getTime())) return dateStr;
+            return parsed.toLocaleDateString('en-IN', { day: '2-digit', month: 'short' });
+        }
+
+        function showNotification(message, type = 'info') {
+            let toastContainer = document.querySelector('.toast-container');
+            if (!toastContainer) {
+                toastContainer = document.createElement('div');
+                toastContainer.className = 'toast-container position-fixed bottom-0 end-0 p-3';
+                document.body.appendChild(toastContainer);
+            }
+
+            const toast = document.createElement('div');
+            toast.className = `toast align-items-center text-white bg-${type} border-0`;
+            toast.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body">${esc(message)}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+                </div>
+            `;
+            toastContainer.appendChild(toast);
+
+            const bsToast = new bootstrap.Toast(toast, { autohide: true, delay: 3000 });
+            bsToast.show();
+            toast.addEventListener('hidden.bs.toast', () => toast.remove());
+        }
+
+        function normalizeDate(value) {
+            if (!value) return '';
+            const text = String(value).trim();
+            if (!text || text.toLowerCase() === 'nan') return '';
+            const iso = text.match(/^(\d{4})-(\d{2})-(\d{2})/);
+            if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+            const parsed = new Date(text);
+            if (isNaN(parsed.getTime())) return '';
+            const offset = parsed.getTimezoneOffset();
+            return new Date(parsed.getTime() - offset * 60000).toISOString().split('T')[0];
+        }
+
+        // ---------- Data loading ----------
+        async function fetchInventory(date, includeDelivered) {
+            // Primary source: backend inventory endpoint
+            try {
+                const params = new URLSearchParams();
+                if (date) params.append('date', date);
+                params.append('include_delivered', includeDelivered ? 'true' : 'false');
+
+                const response = await fetch(`${CONFIG.API_BASE_URL}/api/inventory?${params.toString()}`);
+                if (response.ok) {
+                    const result = await response.json();
+                    if (result.success && result.data) {
+                        usingClientFallback = false;
+                        return result.data;
+                    }
+                    if (result && result.error) {
+                        throw new Error(result.error);
+                    }
+                }
+            } catch (error) {
+                console.warn('Inventory endpoint unavailable, falling back to /api/orders:', error.message);
+            }
+
+            // Fallback: build the same shape in the browser from existing endpoints
+            return loadInventoryFromOrders(date, includeDelivered);
+        }
+
+        async function loadInventoryFromOrders(date, includeDelivered) {
+            const [ordersResponse, productsResponse] = await Promise.all([
+                fetch(`${CONFIG.API_BASE_URL}/api/orders`),
+                fetch(`${CONFIG.API_BASE_URL}/api/products/grouped-by-category`).catch(() => null)
+            ]);
+
+            const ordersResult = await ordersResponse.json();
+            if (!ordersResult.success) {
+                throw new Error(ordersResult.error || 'Failed to load orders');
+            }
+
+            const productMeta = {};
+            if (productsResponse && productsResponse.ok) {
+                try {
+                    const productsResult = await productsResponse.json();
+                    Object.values(productsResult.data || {}).forEach(products => {
+                        (products || []).forEach(product => {
+                            productMeta[product.ProductID] = product;
+                        });
+                    });
+                } catch (e) {
+                    console.warn('Could not load product metadata', e);
+                }
+            }
+
+            usingClientFallback = true;
+            return buildInventory(ordersResult.data || [], productMeta, date, includeDelivered);
+        }
+
+        function buildInventory(orders, productMeta, selectedDate, includeDelivered) {
+            const dates = {};
+            const products = {};
+            const ordersOut = [];
+            let undatedOrderCount = 0;
+
+            orders.forEach(order => {
+                const status = String(order.DeliveryStatus || '').trim();
+                const statusKey = status.toLowerCase();
+                if (statusKey === 'cancelled' || statusKey === 'canceled') return;
+
+                const items = order.items || [];
+                const orderDate = normalizeDate(order.DeliveryDate || order.delivery_date);
+                const orderQty = items.reduce((sum, item) => sum + (Number(item.Quantity) || 0), 0);
+
+                if (orderDate) {
+                    if (!dates[orderDate]) dates[orderDate] = { date: orderDate, orders: 0, quantity: 0 };
+                    dates[orderDate].orders += 1;
+                    dates[orderDate].quantity += orderQty;
+                } else {
+                    undatedOrderCount += 1;
+                }
+
+                if (selectedDate && orderDate !== selectedDate) return;
+                if (!includeDelivered && statusKey === 'delivered') return;
+
+                const itemRows = [];
+                items.forEach(item => {
+                    const key = item.ProductID || item.ProductName || 'UNKNOWN';
+                    if (!products[key]) {
+                        products[key] = {
+                            ProductID: item.ProductID || '',
+                            ProductName: item.ProductName || '',
+                            Category: (productMeta[item.ProductID] || {}).Category || '',
+                            Quantity: 0,
+                            orderIds: new Set(),
+                            Stock: null,
+                            Shortage: null
+                        };
+                    }
+                    products[key].Quantity += Number(item.Quantity) || 0;
+                    products[key].orderIds.add(order.OrderID);
+                    itemRows.push({
+                        ProductID: item.ProductID || '',
+                        ProductName: item.ProductName || '',
+                        Quantity: Number(item.Quantity) || 0,
+                        UnitPrice: Number(item.UnitPrice) || 0
+                    });
+                });
+
+                ordersOut.push({
+                    OrderID: order.OrderID || '',
+                    CustomerName: order.CustomerName || '',
+                    Phone: order.Phone || '',
+                    City: order.City || order.CustomerCity || '',
+                    Area: order.Area || order.CustomerArea || '',
+                    DeliveryTime: order.DeliveryTime || '',
+                    DeliveryStatus: status,
+                    PaymentStatus: order.PaymentStatus || '',
+                    TotalQuantity: orderQty,
+                    Items: itemRows
+                });
+            });
+
+            const productsOut = Object.values(products).map(product => ({
+                ProductID: product.ProductID,
+                ProductName: product.ProductName || (productMeta[product.ProductID] || {}).ProductName || product.ProductID,
+                Category: product.Category,
+                Quantity: product.Quantity,
+                OrderCount: product.orderIds.size,
+                Stock: null,
+                Shortage: null
+            })).sort((a, b) => b.Quantity - a.Quantity || a.ProductName.localeCompare(b.ProductName));
+
+            return {
+                date: selectedDate || '',
+                include_delivered: includeDelivered,
+                order_count: ordersOut.length,
+                product_count: productsOut.length,
+                total_quantity: productsOut.reduce((sum, product) => sum + product.Quantity, 0),
+                undated_order_count: undatedOrderCount,
+                has_stock_data: false,
+                dates: Object.values(dates).sort((a, b) => a.date.localeCompare(b.date)),
+                products: productsOut,
+                orders: ordersOut
+            };
+        }
+
+        // ---------- Rendering ----------
+        function pickDefaultDate(dates) {
+            const today = todayISO();
+            if (!dates.length) return today;
+            const byDate = dates.map(entry => entry.date);
+            if (byDate.includes(today)) return today;
+            const upcoming = byDate.find(date => date >= today);
+            return upcoming || byDate[byDate.length - 1];
+        }
+
+        async function loadInventory() {
+            const dateInput = document.getElementById('inventoryDate');
+            const includeDelivered = document.getElementById('includeDelivered').checked;
+            const requestedDate = dateInput.value || todayISO();
+
+            setLoading(true);
+
+            try {
+                let data = await fetchInventory(requestedDate, includeDelivered);
+
+                // If the requested day has no orders, jump to the closest day that does
+                if (data.order_count === 0 && !userPickedDate) {
+                    const fallbackDate = pickDefaultDate(data.dates || []);
+                    if (fallbackDate && fallbackDate !== requestedDate) {
+                        dateInput.value = fallbackDate;
+                        data = await fetchInventory(fallbackDate, includeDelivered);
+                    }
+                }
+
+                if (!dateInput.value) dateInput.value = todayISO();
+                inventoryData = data;
+                renderInventory(data);
+                showNotification(`Inventory loaded for ${formatDateLabel(data.date || requestedDate)}`, 'success');
+            } catch (error) {
+                console.error('Error loading inventory:', error);
+                renderError(error.message || 'Failed to load inventory');
+                showNotification('Failed to load inventory', 'danger');
+            } finally {
+                setLoading(false);
+            }
+        }
+
+        function setLoading(isLoading) {
+            const button = document.getElementById('refreshInventory');
+            if (!button) return;
+            button.disabled = isLoading;
+            button.innerHTML = isLoading
+                ? '<i class="fas fa-spinner fa-spin"></i> Loading'
+                : '<i class="fas fa-sync-alt"></i> Refresh';
+        }
+
+        function renderError(message) {
+            document.getElementById('inventoryTableBody').innerHTML = `
+                <tr>
+                    <td colspan="7" class="text-center py-5">
+                        <i class="fas fa-triangle-exclamation fa-3x text-danger mb-3"></i>
+                        <h5 class="text-muted">Could not load inventory</h5>
+                        <p class="text-muted mb-0">${esc(message)}</p>
+                    </td>
+                </tr>
+            `;
+            document.getElementById('inventoryAlerts').innerHTML = '';
+        }
+
+        function renderInventory(data) {
+            renderAlerts(data);
+            renderSummary(data);
+            renderDateChips(data.dates || [], data.date);
+            renderProducts(data);
+            renderOrders(data);
+        }
+
+        function renderAlerts(data) {
+            const alerts = [];
+
+            if (data.source_sheet && data.source_sheet !== 'Orders') {
+                alerts.push(`
+                    <div class="alert alert-secondary d-flex align-items-center">
+                        <i class="fas fa-database me-2"></i>
+                        <div>The current <code>Orders</code> sheet is empty, so this report is reading
+                        <strong>${esc(data.source_sheet)}</strong>. New orders placed on the site go to <code>Orders</code>.</div>
+                    </div>
+                `);
+            }
+
+            if (usingClientFallback) {
+                alerts.push(`
+                    <div class="alert alert-info d-flex align-items-center">
+                        <i class="fas fa-circle-info me-2"></i>
+                        <div>Calculated in the browser from <code>/api/orders</code>. Deploy the latest backend to
+                        use the inventory endpoint (which also compares against stock levels).</div>
+                    </div>
+                `);
+            }
+
+            if (data.undated_order_count > 0) {
+                alerts.push(`
+                    <div class="alert alert-warning d-flex align-items-center">
+                        <i class="fas fa-calendar-xmark me-2"></i>
+                        <div>${data.undated_order_count} order(s) have no delivery date set, so they are not included in any day's list.</div>
+                    </div>
+                `);
+            }
+
+            const shortages = (data.products || []).filter(product => product.Shortage > 0);
+            if (shortages.length > 0) {
+                alerts.push(`
+                    <div class="alert alert-danger d-flex align-items-center">
+                        <i class="fas fa-triangle-exclamation me-2"></i>
+                        <div>${shortages.length} product(s) do not have enough stock for this day.</div>
+                    </div>
+                `);
+            }
+
+            document.getElementById('inventoryAlerts').innerHTML = alerts.join('');
+        }
+
+        function renderSummary(data) {
+            const orders = data.orders || [];
+            const pending = orders.filter(order =>
+                String(order.DeliveryStatus || '').toLowerCase() !== 'delivered'
+            ).length;
+
+            document.getElementById('statOrders').textContent = data.order_count || 0;
+            document.getElementById('statItems').textContent = fmtQty(data.total_quantity || 0);
+            document.getElementById('statProducts').textContent = data.product_count || 0;
+            document.getElementById('statPending').textContent = pending;
+        }
+
+        function renderDateChips(dates, selectedDate) {
+            const container = document.getElementById('dateChips');
+            const today = todayISO();
+
+            if (!dates.length) {
+                container.innerHTML = '<small class="text-muted">No orders have a delivery date yet.</small>';
+                return;
+            }
+
+            // Show upcoming days first, capped so the row stays readable
+            let visible = dates.filter(entry => entry.date >= today);
+            if (!visible.length) visible = dates.slice(-10);
+            visible = visible.slice(0, 12);
+
+            let html = '<small class="text-muted me-1">Delivery days:</small>';
+            visible.forEach(entry => {
+                const active = entry.date === selectedDate ? ' active' : '';
+                html += `
+                    <button type="button"
+                            class="btn btn-sm btn-outline-primary date-chip${active}"
+                            onclick="selectDate('${entry.date}')"
+                            title="${esc(entry.orders)} order(s) · ${esc(fmtQty(entry.quantity))} item(s)">
+                        ${esc(formatDateShort(entry.date))}
+                        <span class="badge ${active ? 'bg-light text-primary' : 'bg-primary'} ms-1">${entry.orders}</span>
+                    </button>
+                `;
+            });
+
+            container.innerHTML = html;
+        }
+
+        function renderProducts(data) {
+            const tbody = document.getElementById('inventoryTableBody');
+            const products = data.products || [];
+            const hasStock = Boolean(data.has_stock_data);
+            const maxQuantity = products.reduce((max, product) => Math.max(max, product.Quantity), 0);
+
+            // Hide stock columns when the sheet has no stock levels filled in
+            document.querySelectorAll('.stock-column').forEach(cell => {
+                cell.style.display = hasStock ? '' : 'none';
+            });
+
+            document.getElementById('stockNeededFor').textContent = data.date
+                ? `· ${formatDateLabel(data.date)}`
+                : '· all orders';
+            document.getElementById('stockNeededCount').textContent =
+                `${products.length} product${products.length === 1 ? '' : 's'}`;
+
+            if (!products.length) {
+                tbody.innerHTML = `
+                    <tr>
+                        <td colspan="${hasStock ? 7 : 5}" class="text-center py-5">
+                            <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
+                            <h5 class="text-muted">Nothing to prepare</h5>
+                            <p class="text-muted mb-0">There are no orders scheduled for this delivery date.</p>
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            tbody.innerHTML = products.map((product, index) => {
+                const width = maxQuantity ? Math.round((product.Quantity / maxQuantity) * 100) : 0;
+
+                let stockCell = '';
+                let shortageCell = '';
+                if (hasStock) {
+                    if (product.Stock === null || product.Stock === undefined) {
+                        stockCell = '<span class="text-muted">—</span>';
+                        shortageCell = '<span class="text-muted">—</span>';
+                    } else {
+                        const stockClass = product.Shortage > 0
+                            ? (product.Stock <= 0 ? 'stock-out' : 'stock-low')
+                            : 'stock-ok';
+                        stockCell = `<span class="${stockClass}">${fmtQty(product.Stock)}</span>`;
+                        shortageCell = product.Shortage > 0
+                            ? `<span class="badge bg-danger">${fmtQty(product.Shortage)}</span>`
+                            : '<span class="badge bg-success">Enough</span>';
+                    }
+                }
+
+                return `
+                    <tr class="fade-in">
+                        <td class="text-muted">${index + 1}</td>
+                        <td>
+                            <div class="fw-semibold">${esc(product.ProductName)}</div>
+                            <div class="small text-muted">${esc(product.ProductID || '')}</div>
+                        </td>
+                        <td><span class="badge bg-light text-dark">${esc(product.Category || '—')}</span></td>
+                        <td class="text-end">
+                            <div class="fw-bold text-primary fs-5">${fmtQty(product.Quantity)}</div>
+                            <div class="needed-bar mt-1"><span style="width:${width}%"></span></div>
+                        </td>
+                        <td class="text-end">${product.OrderCount || 0}</td>
+                        ${hasStock ? `<td class="text-end">${stockCell}</td>` : ''}
+                        ${hasStock ? `<td class="text-end">${shortageCell}</td>` : ''}
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function renderOrders(data) {
+            const container = document.getElementById('inventoryOrdersAccordion');
+            const orders = data.orders || [];
+
+            document.getElementById('ordersForDayCount').textContent = orders.length;
+
+            if (!orders.length) {
+                container.innerHTML = '<p class="text-muted mb-0">No orders scheduled for this date.</p>';
+                return;
+            }
+
+            container.innerHTML = orders.map((order, index) => {
+                const statusKey = String(order.DeliveryStatus || '').toLowerCase();
+                const statusClass = statusKey === 'delivered'
+                    ? 'bg-success'
+                    : statusKey === 'ready'
+                        ? 'bg-primary'
+                        : statusKey === 'in transit'
+                            ? 'bg-info text-dark'
+                            : 'bg-warning text-dark';
+
+                const items = (order.Items || []).map(item => `
+                    <tr>
+                        <td>${esc(item.ProductName)}</td>
+                        <td class="text-muted small">${esc(item.ProductID || '')}</td>
+                        <td class="text-end fw-semibold">${fmtQty(item.Quantity)}</td>
+                    </tr>
+                `).join('');
+
+                return `
+                    <div class="accordion-item">
+                        <h2 class="accordion-header">
+                            <button class="accordion-button ${index === 0 ? '' : 'collapsed'}" type="button"
+                                    data-bs-toggle="collapse" data-bs-target="#invOrder${index}">
+                                <span class="badge bg-primary me-2">#${esc(order.OrderID)}</span>
+                                <span class="me-2">${esc(order.CustomerName || 'Unknown customer')}</span>
+                                <span class="text-muted small me-2">
+                                    ${esc(order.Area || '')}${order.Area && order.City ? ', ' : ''}${esc(order.City || '')}
+                                </span>
+                                <span class="badge ${statusClass} me-2">${esc(order.DeliveryStatus || 'Pending')}</span>
+                                <span class="badge bg-light text-dark">${fmtQty(order.TotalQuantity)} item(s)</span>
+                            </button>
+                        </h2>
+                        <div id="invOrder${index}" class="accordion-collapse collapse ${index === 0 ? 'show' : ''}"
+                             data-bs-parent="#inventoryOrdersAccordion">
+                            <div class="accordion-body">
+                                <div class="row mb-3">
+                                    <div class="col-md-4">
+                                        <div class="small text-muted">Phone</div>
+                                        <div>${esc(order.Phone || '—')}</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="small text-muted">Delivery slot</div>
+                                        <div>${esc(order.DeliveryTime || '—')}</div>
+                                    </div>
+                                    <div class="col-md-4">
+                                        <div class="small text-muted">Payment</div>
+                                        <div>${esc(order.PaymentStatus || '—')}</div>
+                                    </div>
+                                </div>
+                                <div class="table-responsive">
+                                    <table class="table table-sm mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Item</th>
+                                                <th>Product ID</th>
+                                                <th class="text-end">Qty</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>${items}</tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function selectDate(date) {
+            userPickedDate = true;
+            document.getElementById('inventoryDate').value = date;
+            loadInventory();
+        }
+
+        function exportInventoryCsv() {
+            if (!inventoryData) {
+                showNotification('Nothing to export yet', 'warning');
+                return;
+            }
+
+            const products = inventoryData.products || [];
+            if (!products.length) {
+                showNotification('No items to export for this date', 'warning');
+                return;
+            }
+
+            const hasStock = Boolean(inventoryData.has_stock_data);
+            const header = ['ProductID', 'ProductName', 'Category', 'NeededQuantity', 'Orders'];
+            if (hasStock) header.push('InStock', 'ShortBy');
+
+            const rows = products.map(product => {
+                const row = [
+                    product.ProductID,
+                    product.ProductName,
+                    product.Category,
+                    fmtQty(product.Quantity),
+                    product.OrderCount
+                ];
+                if (hasStock) {
+                    row.push(product.Stock === null ? '' : fmtQty(product.Stock));
+                    row.push(product.Shortage === null ? '' : fmtQty(product.Shortage));
+                }
+                return row;
+            });
+
+            const csvEscape = value => `"${String(value === null || value === undefined ? '' : value).replace(/"/g, '""')}"`;
+            const csv = [header, ...rows].map(row => row.map(csvEscape).join(',')).join('\n');
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const url = window.URL.createObjectURL(blob);
+            const link = document.createElement('a');
+            link.href = url;
+            link.download = `inventory_${inventoryData.date || todayISO()}.csv`;
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+            window.URL.revokeObjectURL(url);
+
+            showNotification('Inventory list exported', 'success');
+        }
+
+        // ---------- Init ----------
+        function setupEventListeners() {
+            document.getElementById('inventoryDate').addEventListener('change', function() {
+                userPickedDate = true;
+                loadInventory();
+            });
+
+            document.getElementById('includeDelivered').addEventListener('change', function() {
+                loadInventory();
+            });
+
+            document.getElementById('refreshInventory').addEventListener('click', loadInventory);
+            document.getElementById('exportInventory').addEventListener('click', exportInventoryCsv);
+            document.getElementById('printInventory').addEventListener('click', () => window.print());
+        }
+
+        document.addEventListener('DOMContentLoaded', function() {
+            document.getElementById('inventoryDate').value = todayISO();
+            setupEventListeners();
+            loadInventory();
+        });
+
+        // Expose for inline handlers
+        window.selectDate = selectDate;
+    </script>
+</body>
+</html>
