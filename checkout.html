@@ -305,6 +305,7 @@
                                     </button>
                                     <span class="text-muted">@ ₹${item.price} each</span>
                                 </div>
+                                ${item.wrapped && item.wrap ? `<div class="small text-muted mt-1"><i class="fas fa-gift me-1"></i>Includes ${item.wrap.ProductName} @ ₹${item.wrap.UnitPrice} each</div>` : ''}
                             </div>
                             <div class="text-end">
                                 <h6 class="text-primary mb-1">₹${itemTotal.toFixed(2)}</h6>
@@ -470,12 +471,21 @@
                         Area: area,
                         address: customerAddress
                     },
-                    items: Object.values(cart).map(item => ({
-                        ProductID: item.id,
-                        ProductName: item.name,
-                        Quantity: item.quantity,
-                        UnitPrice: item.price
-                    })),
+                    // A wrapped item is sent as two lines so the add-on is recorded in Order_items
+                    items: Object.values(cart).flatMap(item => {
+                        const lines = [{
+                            ProductID: item.id,
+                            ProductName: item.name,
+                            Quantity: item.quantity,
+                            UnitPrice: item.basePrice !== undefined ? item.basePrice : item.price
+                        }];
+
+                        if (item.wrapped && item.wrap) {
+                            lines.push({ ...item.wrap, Quantity: item.quantity });
+                        }
+
+                        return lines;
+                    }),
                     order_source: "Website",
                     payment_status: paymentStatus,
                     notes: document.getElementById('orderNotes').value.trim(),

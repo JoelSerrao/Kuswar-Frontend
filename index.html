@@ -440,8 +440,20 @@
                 const productId = product.ProductID;
                 const productName = product.ProductName;
                 const price = product.UnitPrice || 0;
+                const addon = (product.Addons || [])[0];
                 
                 const cartQuantity = cart[productId] ? cart[productId].quantity : 0;
+
+                const addonHtml = !addon ? '' : `
+                    <div class="form-check mt-2 pt-2 border-top">
+                        <input class="form-check-input" type="checkbox" id="addon-${productId}" data-addon-for="${productId}"
+                               data-addon-id="${addon.ProductID}" data-addon-name="${addon.ProductName}"
+                               data-addon-price="${addon.UnitPrice}"
+                               ${cart[productId] && cart[productId].wrapped ? 'checked' : ''}
+                               onchange="toggleAddon(this)">
+                        <label class="form-check-label small text-muted" for="addon-${productId}">${addon.ProductName} +₹${addon.UnitPrice} each</label>
+                    </div>
+                `;
                 
                 const productRow = document.createElement('div');
                 productRow.className = 'product-row-horizontal mb-2';
@@ -485,12 +497,39 @@
                                     </div>
                                 </div>
                             </div>
+                            ${addonHtml}
                         </div>
                     </div>
                 `;
                 
                 container.appendChild(productRow);
             });
+        }
+
+        // Wrap / add-on checkbox - only applies to a line already in the cart
+        function toggleAddon(checkbox) {
+            const productId = checkbox.dataset.addonFor;
+            const item = cart[productId];
+
+            if (!item) {
+                checkbox.checked = false;
+                showNotification('Add the item to the cart first', 'warning');
+                return;
+            }
+
+            if (item.basePrice === undefined) item.basePrice = item.price;
+
+            item.wrapped = checkbox.checked;
+            item.wrap = item.wrapped ? {
+                ProductID: checkbox.dataset.addonId,
+                ProductName: checkbox.dataset.addonName,
+                UnitPrice: parseFloat(checkbox.dataset.addonPrice) || 0
+            } : null;
+
+            item.price = item.basePrice + (item.wrap ? item.wrap.UnitPrice : 0);
+
+            saveCart();
+            updateProductDisplay(productId);
         }
 
         // Decrement quantity by 1
@@ -921,6 +960,11 @@
                     minusButton.disabled = currentQuantity <= 0;
                 }
             }
+
+            // Keep the add-on checkbox in sync with the cart
+            const addonCheckbox = document.querySelector(`input[data-addon-for="${productId}"]`);
+            if (addonCheckbox) addonCheckbox.checked = !!(cart[productId] && cart[productId].wrapped);
+
             updateCartCount();
             loadCartItems();
             updateCheckoutButton();
@@ -1018,6 +1062,7 @@
                                     <small class="text-muted">${item.category}</small>
                                     <div class="mt-2">
                                         <small class="text-muted">₹${item.price} × ${item.quantity}</small>
+                                        ${item.wrapped && item.wrap ? `<small class="text-muted d-block">incl. ${item.wrap.ProductName} ₹${item.wrap.UnitPrice} × ${item.quantity}</small>` : ''}
                                     </div>
                                 </div>
                                 <div class="text-end">
@@ -1113,6 +1158,11 @@
                 const quantityInputs = document.querySelectorAll('input[data-product-id]');
                 quantityInputs.forEach(input => {
                     input.value = 0;
+                });
+
+                // Uncheck all add-ons
+                document.querySelectorAll('input[data-addon-for]').forEach(checkbox => {
+                    checkbox.checked = false;
                 });
                 
                 // Update UI
