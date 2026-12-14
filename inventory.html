@@ -313,6 +313,8 @@
         }
 
         function showNotification(message, type = 'info') {
+            if (type !== 'danger') return;
+
             let toastContainer = document.querySelector('.toast-container');
             if (!toastContainer) {
                 toastContainer = document.createElement('div');

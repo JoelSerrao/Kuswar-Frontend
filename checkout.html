@@ -442,28 +442,28 @@
                 const customerAddress = document.getElementById('customerAddress').value.trim();
                 
                 if (!customerName) {
-                    showNotification('Please enter customer name', 'warning');
+                    showNotification('Please enter customer name', 'danger');
                     return;
                 }
                 
                 if (!customerPhone || customerPhone.length < 10) {
-                    showNotification('Please enter a valid phone number (10 digits)', 'warning');
+                    showNotification('Please enter a valid phone number (10 digits)', 'danger');
                     return;
                 }
                 
                 if (!city) {
-                    showNotification('Please select a city', 'warning');
+                    showNotification('Please select a city', 'danger');
                     return;
                 }
                 
                 if (!deliveryDate) {
-                    showNotification('Please select a delivery date', 'warning');
+                    showNotification('Please select a delivery date', 'danger');
                     return;
                 }
                 
                 // Validate cart
                 if (Object.keys(cart).length === 0) {
-                    showNotification('Please add items to cart', 'warning');
+                    showNotification('Please add items to cart', 'danger');
                     return;
                 }
                 
@@ -504,7 +504,7 @@
                     if (paidTo) {
                         orderData.paid_to = paidTo;
                     } else {
-                        showNotification('Please enter who received the payment', 'warning');
+                        showNotification('Please enter who received the payment', 'danger');
                         return;
                     }
                 }
@@ -529,26 +529,12 @@
                 const result = await response.json();
                 
                 if (result.success) {
-                    // Success
-                    showNotification(`Order placed successfully! Order ID: ${result.order_id}`, 'success');
-                    
-                    // Clear cart
+                    // Clear cart and return to the home page
                     localStorage.removeItem('kuswar_cart');
                     localStorage.removeItem('checkout_cart');
                     localStorage.removeItem('kuswar_custom_orders');
                     cart = {};
-                    
-                    // Reset form
-                    document.getElementById('customerForm').reset();
-                    loadOrderSummary();
-                    calculateOrderTotal();
-                    selectDefaultTimeSlot();
-                    setDeliveryDateMin(); // Reset to tomorrow
-                    
-                    // Redirect to home page after 2.5 seconds
-                    setTimeout(() => {
-                        window.location.href = 'index.html';
-                    }, 2500);
+                    window.location.href = 'index.html';
                     
                 } else {
                     // Handle other errors
@@ -574,6 +560,8 @@
 
         // Show notification
         function showNotification(message, type = 'info') {
+            if (type !== 'danger') return;
+
             const toastContainer = document.querySelector('.toast-container');
             const toastId = 'toast-' + Date.now();
             const toast = document.createElement('div');

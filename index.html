@@ -518,7 +518,7 @@
 
             if (!item) {
                 checkbox.checked = false;
-                showNotification('Add the item to the cart first', 'warning');
+                showNotification('Add the item to the cart first', 'danger');
                 return;
             }
 
@@ -662,7 +662,7 @@
             const priceInput = document.getElementById('customPrice').value.trim();
 
             if (!notes) {
-                showNotification('Please enter notes/description for the custom order', 'warning');
+                showNotification('Please enter notes/description for the custom order', 'danger');
                 return;
             }
 
@@ -670,7 +670,7 @@
             const price = priceInput === '' ? 0 : parseFloat(priceInput);
 
             if (isNaN(price) || price < 0) {
-                showNotification('Please enter a valid price (or leave empty for unknown)', 'warning');
+                showNotification('Please enter a valid price (or leave empty for unknown)', 'danger');
                 return;
             }
 
@@ -776,7 +776,7 @@
             const price = parseFloat(document.getElementById('editCustomPrice').value);
 
             if (!orderId || !notes || isNaN(price) || price < 0) {
-                showNotification('Please fill all fields correctly', 'warning');
+                showNotification('Please fill all fields correctly', 'danger');
                 return;
             }
 
@@ -1125,7 +1125,7 @@
         // Proceed to checkout
         function proceedToCheckout() {
             if (Object.keys(cart).length === 0) {
-                showNotification('Please add items to cart before checkout', 'warning');
+                showNotification('Please add items to cart before checkout', 'danger');
                 return;
             }
 
@@ -1182,6 +1182,8 @@
 
         // Show notification
         function showNotification(message, type = 'info') {
+            if (type !== 'danger') return;
+
             const toastContainer = document.querySelector('.toast-container');
             const toastId = 'toast-' + Date.now();
             const toast = document.createElement('div');

@@ -2,7 +2,7 @@
 function printBill() {
     const order = window.currentOrder;
     if (!order) {
-        showNotification('No order selected', 'warning');
+        showNotification('No order selected', 'danger');
         return;
     }
     

@@ -8,6 +8,8 @@ let cart = {};
 
 // Show notification
 function showNotification(message, type = 'info') {
+    if (type !== 'danger') return;
+
     console.log(`Notification (${type}): ${message}`);
     
     // Check if we're in a browser environment
