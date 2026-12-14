@@ -148,8 +148,10 @@ function groupProductsByCategory(products) {
         grouped[category].push({
             ProductID: product.ProductID || product.id,
             ProductName: product.ProductName || product.name,
-            UniPrice: product.UniPrice || product.price || 0,
-            Stock: product.Stock || product.stock || 10,
+            UnitPrice: product.UnitPrice || product.UniPrice || product.price || 0,
+            Stock: product.Stock !== undefined
+                ? product.Stock
+                : (product.stock !== undefined ? product.stock : 10),
             Description: product.Description || ''
         });
     });
@@ -251,7 +253,7 @@ function renderProducts(containerId, products, category) {
     products.forEach(product => {
         const productId = product.ProductID;
         const productName = product.ProductName;
-        const price = product.UniPrice || 0;
+        const price = product.UnitPrice !== undefined ? product.UnitPrice : (product.UniPrice || 0);
         const stock = product.Stock || 0;
         
         const cartQuantity = cart[productId] ? cart[productId].quantity : 0;

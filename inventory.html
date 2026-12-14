@@ -198,6 +198,7 @@
                     <div class="card-footer bg-white">
                         <small class="text-muted" id="inventoryFootnote">
                             Quantities are the sum of every item on orders scheduled for the selected delivery date.
+                            Products are expanded into their ProductContents items, and gram stock is shown in grams.
                             Stock is reduced automatically as soon as an order is placed (and put back if it is cancelled).
                         </small>
                     </div>
@@ -290,6 +291,14 @@
             return Number.isInteger(number) ? String(number) : number.toFixed(2);
         }
 
+        function isGramUnit(unit) {
+            return String(unit || '').toLowerCase().startsWith('gram');
+        }
+
+        function fmtQuantity(value, unit) {
+            return isGramUnit(unit) ? `${fmtQty(value)} g` : fmtQty(value);
+        }
+
         function formatDateLabel(dateStr) {
             if (!dateStr) return 'No date selected';
             const parsed = new Date(dateStr + 'T00:00:00');
@@ -368,9 +377,10 @@
         }
 
         async function loadInventoryFromOrders(date, includeDelivered) {
-            const [ordersResponse, productsResponse] = await Promise.all([
+            const [ordersResponse, productsResponse, contentsResponse] = await Promise.all([
                 fetch(`${CONFIG.API_BASE_URL}/api/orders`),
-                fetch(`${CONFIG.API_BASE_URL}/api/products/grouped-by-category`).catch(() => null)
+                fetch(`${CONFIG.API_BASE_URL}/api/products/grouped-by-category`).catch(() => null),
+                fetch(`${CONFIG.API_BASE_URL}/api/product-contents`).catch(() => null)
             ]);
 
             const ordersResult = await ordersResponse.json();
@@ -384,7 +394,11 @@
                     const productsResult = await productsResponse.json();
                     Object.values(productsResult.data || {}).forEach(products => {
                         (products || []).forEach(product => {
-                            productMeta[product.ProductID] = product;
+                            productMeta[product.ProductID] = {
+                                ProductName: product.ProductName,
+                                Category: product.Category,
+                                Unit: product.Unit
+                            };
                         });
                     });
                 } catch (e) {
@@ -392,11 +406,40 @@
                 }
             }
 
+            // Product contents map each sellable product to stock ItemIDs.
+            const productContents = {};
+            const itemMeta = {};
+            if (contentsResponse && contentsResponse.ok) {
+                try {
+                    const contentsResult = await contentsResponse.json();
+                    Object.assign(productContents, contentsResult.data && contentsResult.data.recipes || {});
+                    Object.assign(itemMeta, contentsResult.data && contentsResult.data.items || {});
+                } catch (e) {
+                    console.warn('Could not load product contents', e);
+                }
+            }
+
             usingClientFallback = true;
-            return buildInventory(ordersResult.data || [], productMeta, date, includeDelivered);
+            return buildInventory(ordersResult.data || [], productMeta, productContents, date, includeDelivered, itemMeta);
         }
 
-        function buildInventory(orders, productMeta, selectedDate, includeDelivered) {
+        // Convert one order line into what actually leaves stock
+        function stockLinesForItem(item, productContents) {
+            const productId = item.ProductID || '';
+            const quantity = Number(item.Quantity) || 0;
+            const recipe = productContents[productId];
+
+            if (recipe && Object.keys(recipe).length) {
+                return Object.entries(recipe).map(([componentId, perItem]) => ({
+                    id: componentId,
+                    quantity: quantity * perItem
+                }));
+            }
+
+            return [{ id: productId, quantity }];
+        }
+
+        function buildInventory(orders, productMeta, productContents, selectedDate, includeDelivered, itemMeta = {}) {
             const dates = {};
             const products = {};
             const ordersOut = [];
@@ -424,25 +467,28 @@
 
                 const itemRows = [];
                 items.forEach(item => {
-                    const key = item.ProductID || item.ProductName || 'UNKNOWN';
-                    if (!products[key]) {
-                        products[key] = {
-                            ProductID: item.ProductID || '',
-                            ProductName: item.ProductName || '',
-                            Category: (productMeta[item.ProductID] || {}).Category || '',
-                            Quantity: 0,
-                            orderIds: new Set(),
-                            Stock: null,
-                            Shortage: null
-                        };
-                    }
-                    products[key].Quantity += Number(item.Quantity) || 0;
-                    products[key].orderIds.add(order.OrderID);
                     itemRows.push({
                         ProductID: item.ProductID || '',
                         ProductName: item.ProductName || '',
                         Quantity: Number(item.Quantity) || 0,
                         UnitPrice: Number(item.UnitPrice) || 0
+                    });
+
+                    stockLinesForItem(item, productContents).forEach(line => {
+                        const key = line.id || item.ProductName || 'UNKNOWN';
+                        const meta = itemMeta[line.id] || productMeta[line.id] || {};
+                        if (!products[key]) {
+                            products[key] = {
+                                ProductID: line.id || '',
+                                ProductName: meta.ProductName || item.ProductName || '',
+                                Category: meta.Category || '',
+                                Unit: meta.Unit || 'Piece',
+                                Quantity: 0,
+                                orderIds: new Set()
+                            };
+                        }
+                        products[key].Quantity += line.quantity;
+                        products[key].orderIds.add(order.OrderID);
                     });
                 });
 
@@ -460,15 +506,30 @@
                 });
             });
 
-            const productsOut = Object.values(products).map(product => ({
-                ProductID: product.ProductID,
-                ProductName: product.ProductName || (productMeta[product.ProductID] || {}).ProductName || product.ProductID,
-                Category: product.Category,
-                Quantity: product.Quantity,
-                OrderCount: product.orderIds.size,
-                Stock: null,
-                Shortage: null
-            })).sort((a, b) => b.Quantity - a.Quantity || a.ProductName.localeCompare(b.ProductName));
+            const productsOut = Object.values(products).map(product => {
+                const meta = itemMeta[product.ProductID] || productMeta[product.ProductID] || {};
+                const rawStock = itemMeta[product.ProductID] ? meta.Stock : null;
+                const stock = rawStock === null || rawStock === undefined || rawStock === ''
+                    ? null
+                    : Number(rawStock);
+                return {
+                    ProductID: product.ProductID,
+                    ProductName: product.ProductName || meta.ProductName || product.ProductID,
+                    Category: product.Category,
+                    Unit: product.Unit || meta.Unit || 'Piece',
+                    Quantity: product.Quantity,
+                    OrderCount: product.orderIds.size,
+                    Stock: stock === null || Number.isNaN(stock) ? null : stock,
+                    Shortage: stock === null || Number.isNaN(stock) ? null : Math.max(0, -stock)
+                };
+            }).sort((a, b) => b.Quantity - a.Quantity || a.ProductName.localeCompare(b.ProductName));
+
+            const totalPieces = productsOut
+                .filter(product => !String(product.Unit || '').toLowerCase().startsWith('gram'))
+                .reduce((sum, product) => sum + product.Quantity, 0);
+            const totalGrams = productsOut
+                .filter(product => String(product.Unit || '').toLowerCase().startsWith('gram'))
+                .reduce((sum, product) => sum + product.Quantity, 0);
 
             return {
                 date: selectedDate || '',
@@ -476,8 +537,11 @@
                 order_count: ordersOut.length,
                 product_count: productsOut.length,
                 total_quantity: productsOut.reduce((sum, product) => sum + product.Quantity, 0),
+                total_pieces: totalPieces,
+                total_grams: totalGrams,
                 undated_order_count: undatedOrderCount,
-                has_stock_data: false,
+                has_stock_data: productsOut.some(product => product.Stock !== null),
+                warnings: [],
                 dates: Object.values(dates).sort((a, b) => a.date.localeCompare(b.date)),
                 products: productsOut,
                 orders: ordersOut
@@ -597,6 +661,16 @@
                 `);
             }
 
+            const warnings = data.warnings || [];
+            if (warnings.length > 0) {
+                alerts.push(`
+                    <div class="alert alert-warning">
+                        <div class="fw-semibold mb-1"><i class="fas fa-boxes-stacked me-2"></i>Product contents setup needs attention</div>
+                        <ul class="mb-0 small">${warnings.map(warning => `<li>${esc(warning)}</li>`).join('')}</ul>
+                    </div>
+                `);
+            }
+
             document.getElementById('inventoryAlerts').innerHTML = alerts.join('');
         }
 
@@ -607,7 +681,24 @@
             ).length;
 
             document.getElementById('statOrders').textContent = data.order_count || 0;
-            document.getElementById('statItems').textContent = fmtQty(data.total_quantity || 0);
+
+            const pieces = Number(data.total_pieces || 0);
+            const grams = Number(data.total_grams || 0);
+            let itemsText;
+            if (data.total_pieces === undefined && data.total_grams === undefined) {
+                itemsText = fmtQty(data.total_quantity || 0);
+            } else if (pieces && grams) {
+                itemsText = `${fmtQty(pieces)} pcs + ${fmtQty(grams)} g`;
+            } else if (grams) {
+                itemsText = `${fmtQty(grams)} g`;
+            } else {
+                itemsText = `${fmtQty(pieces)} pcs`;
+            }
+
+            const itemsElement = document.getElementById('statItems');
+            itemsElement.textContent = itemsText;
+            itemsElement.style.fontSize = itemsText.length > 10 ? '1.35rem' : '';
+
             document.getElementById('statProducts').textContent = data.product_count || 0;
             document.getElementById('statPending').textContent = pending;
         }
@@ -647,7 +738,12 @@
             const tbody = document.getElementById('inventoryTableBody');
             const products = data.products || [];
             const hasStock = Boolean(data.has_stock_data);
-            const maxQuantity = products.reduce((max, product) => Math.max(max, product.Quantity), 0);
+            const maxPieces = products
+                .filter(product => !isGramUnit(product.Unit))
+                .reduce((max, product) => Math.max(max, product.Quantity), 0);
+            const maxGrams = products
+                .filter(product => isGramUnit(product.Unit))
+                .reduce((max, product) => Math.max(max, product.Quantity), 0);
 
             // Hide stock columns when the sheet has no stock levels filled in
             document.querySelectorAll('.stock-column').forEach(cell => {
@@ -674,6 +770,7 @@
             }
 
             tbody.innerHTML = products.map((product, index) => {
+                const maxQuantity = isGramUnit(product.Unit) ? maxGrams : maxPieces;
                 const width = maxQuantity ? Math.round((product.Quantity / maxQuantity) * 100) : 0;
 
                 let stockCell = '';
@@ -686,9 +783,9 @@
                         const stockClass = product.Stock < 0
                             ? 'stock-out'
                             : (product.Stock === 0 ? 'stock-low' : 'stock-ok');
-                        stockCell = `<span class="${stockClass}">${fmtQty(product.Stock)}</span>`;
+                        stockCell = `<span class="${stockClass}">${fmtQuantity(product.Stock, product.Unit)}</span>`;
                         shortageCell = product.Shortage > 0
-                            ? `<span class="badge bg-danger">${fmtQty(product.Shortage)}</span>`
+                            ? `<span class="badge bg-danger">${fmtQuantity(product.Shortage, product.Unit)}</span>`
                             : '<span class="badge bg-success">OK</span>';
                     }
                 }
@@ -702,7 +799,7 @@
                         </td>
                         <td><span class="badge bg-light text-dark">${esc(product.Category || '—')}</span></td>
                         <td class="text-end">
-                            <div class="fw-bold text-primary fs-5">${fmtQty(product.Quantity)}</div>
+                            <div class="fw-bold text-primary fs-5">${fmtQuantity(product.Quantity, product.Unit)}</div>
                             <div class="needed-bar mt-1"><span style="width:${width}%"></span></div>
                         </td>
                         <td class="text-end">${product.OrderCount || 0}</td>
@@ -811,7 +908,7 @@
             }
 
             const hasStock = Boolean(inventoryData.has_stock_data);
-            const header = ['ProductID', 'ProductName', 'Category', 'NeededQuantity', 'Orders'];
+            const header = ['ProductID', 'ProductName', 'Category', 'Unit', 'NeededQuantity', 'Orders'];
             if (hasStock) header.push('InStock', 'ShortBy');
 
             const rows = products.map(product => {
@@ -819,6 +916,7 @@
                     product.ProductID,
                     product.ProductName,
                     product.Category,
+                    product.Unit || 'Piece',
                     fmtQty(product.Quantity),
                     product.OrderCount
                 ];
