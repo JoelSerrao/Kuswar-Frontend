@@ -33,9 +33,6 @@
             color: #495057;
         }
 
-        .needed-bar { height: 6px; border-radius: 3px; background-color: #e9ecef; overflow: hidden; }
-        .needed-bar span { display: block; height: 100%; background-color: #4361ee; }
-
         .stock-low { color: #f59e0b; font-weight: 600; }
         .stock-out { color: #ef4444; font-weight: 600; }
         .stock-ok { color: #10b981; font-weight: 600; }
@@ -738,12 +735,6 @@
             const tbody = document.getElementById('inventoryTableBody');
             const products = data.products || [];
             const hasStock = Boolean(data.has_stock_data);
-            const maxPieces = products
-                .filter(product => !isGramUnit(product.Unit))
-                .reduce((max, product) => Math.max(max, product.Quantity), 0);
-            const maxGrams = products
-                .filter(product => isGramUnit(product.Unit))
-                .reduce((max, product) => Math.max(max, product.Quantity), 0);
 
             // Hide stock columns when the sheet has no stock levels filled in
             document.querySelectorAll('.stock-column').forEach(cell => {
@@ -770,9 +761,6 @@
             }
 
             tbody.innerHTML = products.map((product, index) => {
-                const maxQuantity = isGramUnit(product.Unit) ? maxGrams : maxPieces;
-                const width = maxQuantity ? Math.round((product.Quantity / maxQuantity) * 100) : 0;
-
                 let stockCell = '';
                 if (hasStock) {
                     if (product.Stock === null || product.Stock === undefined) {
@@ -794,7 +782,6 @@
                         </td>
                         <td class="text-end">
                             <div class="fw-bold text-primary fs-5">${fmtQuantity(product.Quantity, product.Unit)}</div>
-                            <div class="needed-bar mt-1"><span style="width:${width}%"></span></div>
                         </td>
                         <td class="text-end">${product.OrderCount || 0}</td>
                         ${hasStock ? `<td class="text-end">${stockCell}</td>` : ''}
