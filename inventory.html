@@ -177,16 +177,14 @@
                                     <tr>
                                         <th style="width:50px">#</th>
                                         <th>Product</th>
-                                        <th>Category</th>
                                         <th class="text-end">Needed Qty</th>
                                         <th class="text-end">Orders</th>
                                         <th class="text-end stock-column">Stock Left</th>
-                                        <th class="text-end stock-column">Short By</th>
                                     </tr>
                                 </thead>
                                 <tbody id="inventoryTableBody">
                                     <tr>
-                                        <td colspan="7" class="text-center py-5">
+                                        <td colspan="5" class="text-center py-5">
                                             <div class="spinner-border text-primary" role="status"></div>
                                             <p class="mt-2 mb-0">Loading inventory...</p>
                                         </td>
@@ -601,7 +599,7 @@
         function renderError(message) {
             document.getElementById('inventoryTableBody').innerHTML = `
                 <tr>
-                    <td colspan="7" class="text-center py-5">
+                    <td colspan="5" class="text-center py-5">
                         <i class="fas fa-triangle-exclamation fa-3x text-danger mb-3"></i>
                         <h5 class="text-muted">Could not load inventory</h5>
                         <p class="text-muted mb-0">${esc(message)}</p>
@@ -759,7 +757,7 @@
             if (!products.length) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="${hasStock ? 7 : 5}" class="text-center py-5">
+                        <td colspan="${hasStock ? 5 : 4}" class="text-center py-5">
                             <i class="fas fa-box-open fa-3x text-muted mb-3"></i>
                             <h5 class="text-muted">Nothing to prepare</h5>
                             <p class="text-muted mb-0">There are no orders scheduled for this delivery date.</p>
@@ -774,19 +772,14 @@
                 const width = maxQuantity ? Math.round((product.Quantity / maxQuantity) * 100) : 0;
 
                 let stockCell = '';
-                let shortageCell = '';
                 if (hasStock) {
                     if (product.Stock === null || product.Stock === undefined) {
                         stockCell = '<span class="text-muted">—</span>';
-                        shortageCell = '<span class="text-muted">—</span>';
                     } else {
                         const stockClass = product.Stock < 0
                             ? 'stock-out'
                             : (product.Stock === 0 ? 'stock-low' : 'stock-ok');
                         stockCell = `<span class="${stockClass}">${fmtQuantity(product.Stock, product.Unit)}</span>`;
-                        shortageCell = product.Shortage > 0
-                            ? `<span class="badge bg-danger">${fmtQuantity(product.Shortage, product.Unit)}</span>`
-                            : '<span class="badge bg-success">OK</span>';
                     }
                 }
 
@@ -797,14 +790,12 @@
                             <div class="fw-semibold">${esc(product.ProductName)}</div>
                             <div class="small text-muted">${esc(product.ProductID || '')}</div>
                         </td>
-                        <td><span class="badge bg-light text-dark">${esc(product.Category || '—')}</span></td>
                         <td class="text-end">
                             <div class="fw-bold text-primary fs-5">${fmtQuantity(product.Quantity, product.Unit)}</div>
                             <div class="needed-bar mt-1"><span style="width:${width}%"></span></div>
                         </td>
                         <td class="text-end">${product.OrderCount || 0}</td>
                         ${hasStock ? `<td class="text-end">${stockCell}</td>` : ''}
-                        ${hasStock ? `<td class="text-end">${shortageCell}</td>` : ''}
                     </tr>
                 `;
             }).join('');
@@ -908,21 +899,19 @@
             }
 
             const hasStock = Boolean(inventoryData.has_stock_data);
-            const header = ['ProductID', 'ProductName', 'Category', 'Unit', 'NeededQuantity', 'Orders'];
-            if (hasStock) header.push('InStock', 'ShortBy');
+            const header = ['ProductID', 'ProductName', 'Unit', 'NeededQuantity', 'Orders'];
+            if (hasStock) header.push('InStock');
 
             const rows = products.map(product => {
                 const row = [
                     product.ProductID,
                     product.ProductName,
-                    product.Category,
                     product.Unit || 'Piece',
                     fmtQty(product.Quantity),
                     product.OrderCount
                 ];
                 if (hasStock) {
                     row.push(product.Stock === null ? '' : fmtQty(product.Stock));
-                    row.push(product.Shortage === null ? '' : fmtQty(product.Shortage));
                 }
                 return row;
             });
